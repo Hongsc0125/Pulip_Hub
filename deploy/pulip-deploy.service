@@ -1,0 +1,7 @@
+[Unit]
+Description=pulip_hub 자동 배포 (git pull + restart)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /root/pulip_hub/deploy/autodeploy.sh
