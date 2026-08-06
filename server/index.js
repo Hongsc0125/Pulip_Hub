@@ -233,11 +233,20 @@ async function ensureStatsTable() {
   await q('CREATE INDEX IF NOT EXISTS idx_visits_visitor ON visits(visitor)');
 }
 
+const BOT_RE = /bot|crawl|spider|slurp|bing|google|yandex|baidu|duckduck|facebookexternalhit|embedly|preview|scan|monitor|headless|lighthouse|phantom|puppeteer|playwright|python-requests|curl|wget|axios|node-fetch|okhttp|Go-http/i;
+function isLocalIp(ip) {
+  return ip === '::1' || ip === '127.0.0.1' || ip.startsWith('::ffff:127.') || ip.startsWith('127.');
+}
+
 app.post('/api/track', wrap(async (req, res) => {
   const b = req.body || {};
   const ua = req.headers['user-agent'] || '';
   const { browser, os, device } = parseUA(ua);
   const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || '';
+  // 봇 / 자동화 / 로컬 개발 트래픽은 통계에서 제외
+  if (!ua || BOT_RE.test(ua) || b.webdriver === true || isLocalIp(ip)) {
+    return res.status(204).end();
+  }
   const path0 = String(b.path || '').slice(0, 64);
   await q(
     `INSERT INTO visits(visitor, session, path, referrer, referrer_host, ua, browser, os, device, lang, tz, screen, ip)
@@ -262,18 +271,20 @@ app.post('/api/track', wrap(async (req, res) => {
 /* ---------------- 통계 조회 (운영자 전용) ---------------- */
 const clampDays = (v) => Math.min(365, Math.max(1, Number(v) || 7));
 const SEOUL = "Asia/Seoul";
+// 고유 방문자 식별키 = IP+UA 해시 (Vercel 방식). localStorage uuid 는 봇/시크릿창에서 뻥튀기됨.
+const VKEY = "md5(ip || '#' || ua)";
 
 app.get('/api/stats/summary', requireAdmin, wrap(async (req, res) => {
   const days = clampDays(req.query.days);
   const r = await q(
     `SELECT
        COUNT(*) FILTER (WHERE created_at >= now() - ($1||' days')::interval) AS pv,
-       COUNT(DISTINCT visitor) FILTER (WHERE created_at >= now() - ($1||' days')::interval) AS uv,
+       COUNT(DISTINCT ${VKEY}) FILTER (WHERE created_at >= now() - ($1||' days')::interval) AS uv,
        COUNT(DISTINCT session) FILTER (WHERE created_at >= now() - ($1||' days')::interval) AS sessions,
        COUNT(*) FILTER (WHERE (created_at AT TIME ZONE '${SEOUL}')::date = (now() AT TIME ZONE '${SEOUL}')::date) AS pv_today,
-       COUNT(DISTINCT visitor) FILTER (WHERE (created_at AT TIME ZONE '${SEOUL}')::date = (now() AT TIME ZONE '${SEOUL}')::date) AS uv_today,
+       COUNT(DISTINCT ${VKEY}) FILTER (WHERE (created_at AT TIME ZONE '${SEOUL}')::date = (now() AT TIME ZONE '${SEOUL}')::date) AS uv_today,
        COUNT(*) AS pv_all,
-       COUNT(DISTINCT visitor) AS uv_all
+       COUNT(DISTINCT ${VKEY}) AS uv_all
      FROM visits`,
     [String(days)]
   );
@@ -290,7 +301,7 @@ app.get('/api/stats/series', requireAdmin, wrap(async (req, res) => {
      )
      SELECT to_char(d.day,'YYYY-MM-DD') AS date,
             COUNT(v.id) AS pv,
-            COUNT(DISTINCT v.visitor) AS uv
+            COUNT(DISTINCT md5(v.ip || '#' || v.ua)) AS uv
        FROM d
        LEFT JOIN visits v
          ON (v.created_at AT TIME ZONE '${SEOUL}')::date = d.day
@@ -309,7 +320,7 @@ app.get('/api/stats/breakdown', requireAdmin, wrap(async (req, res) => {
   const r = await q(
     `SELECT COALESCE(NULLIF(${col}, ''), '(없음)') AS label,
             COUNT(*) AS pv,
-            COUNT(DISTINCT visitor) AS uv
+            COUNT(DISTINCT ${VKEY}) AS uv
        FROM visits
       WHERE created_at >= now() - ($1||' days')::interval
       GROUP BY 1 ORDER BY pv DESC LIMIT $2`,

@@ -90,6 +90,11 @@ function sessionId() {
 
 export function trackVisit(path) {
   try {
+    // 자동화(봇/테스트) · 로컬 개발 트래픽은 통계에서 제외
+    if (navigator.webdriver) return;
+    const host = location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0') return;
+
     const body = JSON.stringify({
       visitor: clientId(),
       session: sessionId(),
@@ -98,6 +103,7 @@ export function trackVisit(path) {
       lang: navigator.language || '',
       tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
       screen: `${window.screen?.width || 0}x${window.screen?.height || 0}`,
+      webdriver: !!navigator.webdriver,
     });
     fetch(API_BASE + '/api/track', {
       method: 'POST',
