@@ -1,12 +1,14 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
+import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import logo from './assets/logo.png';
-import { admin, login, logout, changePassword } from './api.js';
+import { admin, login, logout, changePassword, trackVisit } from './api.js';
 import EventsTab from './components/EventsTab.vue';
 import InfoTab from './components/InfoTab.vue';
 import GuestTab from './components/GuestTab.vue';
 import HornTab from './components/HornTab.vue';
 import SuggestTab from './components/SuggestTab.vue';
+import StatsTab from './components/StatsTab.vue';
 
 const tabs = [
   { id: 'events', label: '길드 이벤트', comp: EventsTab },
@@ -14,8 +16,25 @@ const tabs = [
   { id: 'guest', label: '방명록', comp: GuestTab },
   { id: 'horn', label: '뿔피리 메시지', comp: HornTab },
   { id: 'suggest', label: '건의함', comp: SuggestTab },
+  { id: 'stats', label: '📊 사이트 통계', comp: StatsTab, adminOnly: true },
 ];
+const visibleTabs = computed(() => tabs.filter((t) => !t.adminOnly || admin.isAdmin));
 const active = ref('events');
+
+// 로그아웃으로 통계 탭이 사라지면 첫 탭으로
+watch(
+  () => admin.isAdmin,
+  (v) => {
+    if (!v && active.value === 'stats') active.value = 'events';
+  }
+);
+
+// 방문 트래킹: 최초 로드 + 탭 전환마다 (자체 통계)
+onMounted(() => {
+  trackVisit(active.value);
+  injectVercelAnalytics(); // Vercel Analytics (배포 시에만 실제 수집)
+});
+watch(active, (id) => trackVisit(id));
 
 const pw = ref('');
 const busy = ref(false);
@@ -114,7 +133,7 @@ async function submitPw() {
     <div class="max-w-3xl mx-auto px-4">
       <div role="tablist" class="tabs tabs-bordered my-6 flex-wrap">
         <button
-          v-for="t in tabs"
+          v-for="t in visibleTabs"
           :key="t.id"
           role="tab"
           class="tab text-base"
@@ -126,7 +145,7 @@ async function submitPw() {
       </div>
 
       <KeepAlive>
-        <component :is="tabs.find((t) => t.id === active).comp" />
+        <component :is="(visibleTabs.find((t) => t.id === active) || visibleTabs[0]).comp" />
       </KeepAlive>
     </div>
 

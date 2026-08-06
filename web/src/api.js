@@ -76,3 +76,36 @@ export async function changePassword(current, next) {
   await request('POST', '/api/admin/password', { current, next });
   return true;
 }
+
+/* ---------------- 방문 트래킹 ---------------- */
+const SID_KEY = 'pulip_sid';
+function sessionId() {
+  let s = sessionStorage.getItem(SID_KEY);
+  if (!s) {
+    s = uuid();
+    sessionStorage.setItem(SID_KEY, s);
+  }
+  return s;
+}
+
+export function trackVisit(path) {
+  try {
+    const body = JSON.stringify({
+      visitor: clientId(),
+      session: sessionId(),
+      path,
+      referrer: document.referrer || '',
+      lang: navigator.language || '',
+      tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+      screen: `${window.screen?.width || 0}x${window.screen?.height || 0}`,
+    });
+    fetch(API_BASE + '/api/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    /* 트래킹 실패는 무시 */
+  }
+}

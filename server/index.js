@@ -7,10 +7,12 @@ import 'dotenv/config';
 
 import { q, pool } from './db.js';
 import { issueToken, requireAdmin, hashPw, verifyPw } from './auth.js';
+import { parseUA, refHost } from './ua.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
+app.set('trust proxy', true); // nginx 뒤 — X-Forwarded-For 로 실제 IP
 app.use(cors());
 app.use(express.json({ limit: '6mb' })); // 이미지(base64) 여유
 
@@ -215,6 +217,131 @@ app.delete('/api/suggest/:id', requireAdmin, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+/* ---------------- 방문 기록 (통계용, 공개) ---------------- */
+async function ensureStatsTable() {
+  await q(`CREATE TABLE IF NOT EXISTS visits (
+    id BIGSERIAL PRIMARY KEY,
+    visitor TEXT NOT NULL DEFAULT '', session TEXT NOT NULL DEFAULT '',
+    path TEXT NOT NULL DEFAULT '', referrer TEXT NOT NULL DEFAULT '',
+    referrer_host TEXT NOT NULL DEFAULT '', ua TEXT NOT NULL DEFAULT '',
+    browser TEXT NOT NULL DEFAULT '', os TEXT NOT NULL DEFAULT '',
+    device TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT '',
+    tz TEXT NOT NULL DEFAULT '', screen TEXT NOT NULL DEFAULT '',
+    ip TEXT NOT NULL DEFAULT '', created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`);
+  await q('CREATE INDEX IF NOT EXISTS idx_visits_created ON visits(created_at DESC)');
+  await q('CREATE INDEX IF NOT EXISTS idx_visits_visitor ON visits(visitor)');
+}
+
+app.post('/api/track', wrap(async (req, res) => {
+  const b = req.body || {};
+  const ua = req.headers['user-agent'] || '';
+  const { browser, os, device } = parseUA(ua);
+  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || '';
+  const path0 = String(b.path || '').slice(0, 64);
+  await q(
+    `INSERT INTO visits(visitor, session, path, referrer, referrer_host, ua, browser, os, device, lang, tz, screen, ip)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+    [
+      String(b.visitor || '').slice(0, 64),
+      String(b.session || '').slice(0, 64),
+      path0,
+      String(b.referrer || '').slice(0, 300),
+      refHost(b.referrer || ''),
+      ua.slice(0, 400),
+      browser, os, device,
+      String(b.lang || '').slice(0, 32),
+      String(b.tz || '').slice(0, 48),
+      String(b.screen || '').slice(0, 24),
+      ip.slice(0, 64),
+    ]
+  );
+  res.status(204).end();
+}));
+
+/* ---------------- 통계 조회 (운영자 전용) ---------------- */
+const clampDays = (v) => Math.min(365, Math.max(1, Number(v) || 7));
+const SEOUL = "Asia/Seoul";
+
+app.get('/api/stats/summary', requireAdmin, wrap(async (req, res) => {
+  const days = clampDays(req.query.days);
+  const r = await q(
+    `SELECT
+       COUNT(*) FILTER (WHERE created_at >= now() - ($1||' days')::interval) AS pv,
+       COUNT(DISTINCT visitor) FILTER (WHERE created_at >= now() - ($1||' days')::interval) AS uv,
+       COUNT(DISTINCT session) FILTER (WHERE created_at >= now() - ($1||' days')::interval) AS sessions,
+       COUNT(*) FILTER (WHERE (created_at AT TIME ZONE '${SEOUL}')::date = (now() AT TIME ZONE '${SEOUL}')::date) AS pv_today,
+       COUNT(DISTINCT visitor) FILTER (WHERE (created_at AT TIME ZONE '${SEOUL}')::date = (now() AT TIME ZONE '${SEOUL}')::date) AS uv_today,
+       COUNT(*) AS pv_all,
+       COUNT(DISTINCT visitor) AS uv_all
+     FROM visits`,
+    [String(days)]
+  );
+  res.json(r.rows[0]);
+}));
+
+app.get('/api/stats/series', requireAdmin, wrap(async (req, res) => {
+  const days = clampDays(req.query.days);
+  const r = await q(
+    `WITH d AS (
+       SELECT generate_series(
+         (now() AT TIME ZONE '${SEOUL}')::date - ($1::int - 1),
+         (now() AT TIME ZONE '${SEOUL}')::date, '1 day')::date AS day
+     )
+     SELECT to_char(d.day,'YYYY-MM-DD') AS date,
+            COUNT(v.id) AS pv,
+            COUNT(DISTINCT v.visitor) AS uv
+       FROM d
+       LEFT JOIN visits v
+         ON (v.created_at AT TIME ZONE '${SEOUL}')::date = d.day
+      GROUP BY d.day ORDER BY d.day`,
+    [days]
+  );
+  res.json(r.rows.map((x) => ({ date: x.date, pv: Number(x.pv), uv: Number(x.uv) })));
+}));
+
+const DIMS = { path: 'path', browser: 'browser', os: 'os', device: 'device', lang: 'lang', referrer: 'referrer_host' };
+app.get('/api/stats/breakdown', requireAdmin, wrap(async (req, res) => {
+  const col = DIMS[req.query.dim];
+  if (!col) return res.status(400).json({ error: '잘못된 dim' });
+  const days = clampDays(req.query.days);
+  const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+  const r = await q(
+    `SELECT COALESCE(NULLIF(${col}, ''), '(없음)') AS label,
+            COUNT(*) AS pv,
+            COUNT(DISTINCT visitor) AS uv
+       FROM visits
+      WHERE created_at >= now() - ($1||' days')::interval
+      GROUP BY 1 ORDER BY pv DESC LIMIT $2`,
+    [String(days), limit]
+  );
+  res.json(r.rows.map((x) => ({ label: x.label, pv: Number(x.pv), uv: Number(x.uv) })));
+}));
+
+app.get('/api/stats/content', requireAdmin, wrap(async (_req, res) => {
+  const r = await q(
+    `SELECT
+       (SELECT COUNT(*) FROM events) AS events,
+       (SELECT COUNT(*) FROM info) AS info,
+       (SELECT COUNT(*) FROM guestbook) AS guest,
+       (SELECT COUNT(*) FROM suggestions) AS suggest,
+       (SELECT COUNT(*) FROM suggestions WHERE adopted) AS adopted,
+       (SELECT COUNT(*) FROM suggestion_likes) AS likes`
+  );
+  res.json(r.rows[0]);
+}));
+
+app.get('/api/stats/recent', requireAdmin, wrap(async (req, res) => {
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+  const r = await q(
+    `SELECT to_char(created_at AT TIME ZONE '${SEOUL}','MM-DD HH24:MI') AS t,
+            path, browser, os, device, referrer_host, lang
+       FROM visits ORDER BY created_at DESC LIMIT $1`,
+    [limit]
+  );
+  res.json(r.rows);
+}));
+
 /* ---------------- 빌드된 프론트엔드 서빙 (선택) ---------------- */
 const distDir = path.join(__dirname, '..', 'web', 'dist');
 if (fs.existsSync(distDir)) {
@@ -223,8 +350,8 @@ if (fs.existsSync(distDir)) {
 }
 
 const port = Number(process.env.PORT || 4100);
-ensureAdminSeed()
-  .catch((e) => console.error('[pulip-hub] admin seed 실패:', e.message))
+Promise.allSettled([ensureAdminSeed(), ensureStatsTable()])
+  .then((rs) => rs.forEach((r) => r.status === 'rejected' && console.error('[pulip-hub] init 실패:', r.reason?.message)))
   .finally(() => {
     app.listen(port, () => {
       console.log(`[pulip-hub] API on http://localhost:${port}`);

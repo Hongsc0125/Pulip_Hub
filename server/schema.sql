@@ -47,6 +47,27 @@ CREATE TABLE IF NOT EXISTS admin_auth (
   CONSTRAINT admin_auth_singleton CHECK (id = 1)
 );
 
+-- 방문 로그 (사이트 통계용)
+CREATE TABLE IF NOT EXISTS visits (
+  id            BIGSERIAL PRIMARY KEY,
+  visitor       TEXT        NOT NULL DEFAULT '',   -- client_id (고유 방문자)
+  session       TEXT        NOT NULL DEFAULT '',   -- 세션(탭 로드 단위)
+  path          TEXT        NOT NULL DEFAULT '',   -- 탭/경로
+  referrer      TEXT        NOT NULL DEFAULT '',
+  referrer_host TEXT        NOT NULL DEFAULT '',
+  ua            TEXT        NOT NULL DEFAULT '',
+  browser       TEXT        NOT NULL DEFAULT '',
+  os            TEXT        NOT NULL DEFAULT '',
+  device        TEXT        NOT NULL DEFAULT '',
+  lang          TEXT        NOT NULL DEFAULT '',
+  tz            TEXT        NOT NULL DEFAULT '',
+  screen        TEXT        NOT NULL DEFAULT '',
+  ip            TEXT        NOT NULL DEFAULT '',
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_visits_created ON visits(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_visits_visitor ON visits(visitor);
+
 CREATE INDEX IF NOT EXISTS idx_events_start ON events(start_date DESC);
 CREATE INDEX IF NOT EXISTS idx_info_created ON info(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_guest_created ON guestbook(created_at DESC);
