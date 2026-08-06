@@ -1,0 +1,4 @@
+# 셸 스크립트/유닛 파일은 항상 LF (리눅스 서버에서 실행됨)
+*.sh text eol=lf
+*.service text eol=lf
+*.timer text eol=lf

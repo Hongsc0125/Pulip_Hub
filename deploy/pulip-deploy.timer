@@ -2,9 +2,9 @@
 Description=pulip_hub 자동 배포 타이머 (1분마다 origin/main 확인)
 
 [Timer]
-OnBootSec=1min
-OnUnitActiveSec=1min
-AccuracySec=15s
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
 
 [Install]
 WantedBy=timers.target
