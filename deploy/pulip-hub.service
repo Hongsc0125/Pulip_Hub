@@ -1,0 +1,15 @@
+[Unit]
+Description=pulip_hub backend API (Express + pg)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+WorkingDirectory=/root/pulip_hub/server
+ExecStart=/usr/bin/node index.js
+Restart=on-failure
+RestartSec=3
+Environment=NODE_ENV=production
+# 나머지 설정은 /root/pulip_hub/server/.env 에서 로드됨
+
+[Install]
+WantedBy=multi-user.target

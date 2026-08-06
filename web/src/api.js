@@ -1,5 +1,9 @@
 import { reactive } from 'vue';
 
+// API 베이스 URL. 로컬 개발은 비워두면 vite 프록시(/api)로 감.
+// Vercel 등 프론트만 배포할 땐 백엔드 절대 URL 지정 (예: https://harmari.duckdns.org/pulip)
+const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
+
 // 관리자 토큰 / 클라이언트 식별자
 const TOKEN_KEY = 'pulip_admin_token';
 const CLIENT_KEY = 'pulip_client_id';
@@ -36,7 +40,7 @@ async function request(method, url, body) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
-  const res = await fetch(url, opts);
+  const res = await fetch(API_BASE + url, opts);
   let data = null;
   try {
     data = await res.json();
