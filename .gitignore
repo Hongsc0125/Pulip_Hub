@@ -1,0 +1,12 @@
+# deps
+node_modules/
+# build output
+web/dist/
+# env / secrets
+server/.env
+# logs
+*.log
+npm-debug.log*
+# misc
+.DS_Store
+Thumbs.db

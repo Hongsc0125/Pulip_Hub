@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', system-ui, sans-serif;
+  background: #0d1310;
+  min-height: 100vh;
+}
+
+/* 뿔피리 편집기용 모노스페이스 */
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* date input을 어두운 테마에 맞춤 */
+input[type='date'] {
+  color-scheme: dark;
+}
+
+.preview-img {
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--fallback-b3, #2a352d);
+}
