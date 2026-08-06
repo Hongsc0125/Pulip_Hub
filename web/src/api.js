@@ -71,3 +71,8 @@ export function logout() {
   admin.token = '';
   localStorage.removeItem(TOKEN_KEY);
 }
+
+export async function changePassword(current, next) {
+  await request('POST', '/api/admin/password', { current, next });
+  return true;
+}

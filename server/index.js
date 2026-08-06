@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import 'dotenv/config';
 
 import { q, pool } from './db.js';
-import { issueToken, requireAdmin } from './auth.js';
+import { issueToken, requireAdmin, hashPw, verifyPw } from './auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -26,13 +26,44 @@ app.get('/api/health', wrap(async (_req, res) => {
   res.json({ ok: true, now: r.rows[0].now });
 }));
 
-/* ---------------- 운영자 로그인 ---------------- */
+/* ---------------- 운영자 인증 (비번은 DB admin_auth 에만, 해시로 저장) ----------------
+   최초 기동 시 테이블 없으면 생성하고, 비번 없으면 기본값으로 시드한다. */
+async function ensureAdminSeed() {
+  await q(`CREATE TABLE IF NOT EXISTS admin_auth (
+    id smallint PRIMARY KEY DEFAULT 1,
+    pw_hash text NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT admin_auth_singleton CHECK (id = 1)
+  )`);
+  const r = await q('SELECT 1 FROM admin_auth WHERE id = 1');
+  if (!r.rows.length) {
+    const initial = process.env.ADMIN_PW || 'guild1234'; // 부트스트랩 기본값
+    await q('INSERT INTO admin_auth(id, pw_hash) VALUES (1, $1)', [hashPw(initial)]);
+    console.log('[pulip-hub] admin password seeded (기본값)');
+  }
+}
+
 app.post('/api/admin/login', wrap(async (req, res) => {
   const { password } = req.body || {};
-  if (!password || password !== process.env.ADMIN_PW) {
+  const r = await q('SELECT pw_hash FROM admin_auth WHERE id = 1');
+  if (!r.rows.length || !verifyPw(password || '', r.rows[0].pw_hash)) {
     return res.status(401).json({ error: '비밀번호가 틀렸습니다.' });
   }
   res.json({ token: issueToken() });
+}));
+
+// 운영자 로그인 상태에서 비밀번호 변경 (현재 비번 확인 후 교체)
+app.post('/api/admin/password', requireAdmin, wrap(async (req, res) => {
+  const { current, next } = req.body || {};
+  if (!next || String(next).length < 4) {
+    return res.status(400).json({ error: '새 비밀번호는 4자 이상이어야 합니다.' });
+  }
+  const r = await q('SELECT pw_hash FROM admin_auth WHERE id = 1');
+  if (!r.rows.length || !verifyPw(current || '', r.rows[0].pw_hash)) {
+    return res.status(400).json({ error: '현재 비밀번호가 올바르지 않습니다.' });
+  }
+  await q('UPDATE admin_auth SET pw_hash = $1, updated_at = now() WHERE id = 1', [hashPw(next)]);
+  res.json({ ok: true });
 }));
 
 /* ---------------- 이벤트 ---------------- */
@@ -192,6 +223,10 @@ if (fs.existsSync(distDir)) {
 }
 
 const port = Number(process.env.PORT || 4100);
-app.listen(port, () => {
-  console.log(`[pulip-hub] API on http://localhost:${port}`);
-});
+ensureAdminSeed()
+  .catch((e) => console.error('[pulip-hub] admin seed 실패:', e.message))
+  .finally(() => {
+    app.listen(port, () => {
+      console.log(`[pulip-hub] API on http://localhost:${port}`);
+    });
+  });

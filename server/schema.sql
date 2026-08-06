@@ -39,6 +39,14 @@ CREATE TABLE IF NOT EXISTS suggestion_likes (
   PRIMARY KEY (suggestion_id, client_id)
 );
 
+-- 운영자 비밀번호 (해시만 저장, 단일 행 id=1). 평문/ENV 저장 안 함.
+CREATE TABLE IF NOT EXISTS admin_auth (
+  id          SMALLINT    PRIMARY KEY DEFAULT 1,
+  pw_hash     TEXT        NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT admin_auth_singleton CHECK (id = 1)
+);
+
 CREATE INDEX IF NOT EXISTS idx_events_start ON events(start_date DESC);
 CREATE INDEX IF NOT EXISTS idx_info_created ON info(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_guest_created ON guestbook(created_at DESC);

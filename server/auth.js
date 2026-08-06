@@ -32,3 +32,24 @@ export function requireAdmin(req, res, next) {
   if (!verifyToken(token)) return res.status(401).json({ error: '운영자 인증이 필요합니다.' });
   next();
 }
+
+/* ---------------- 비밀번호 해싱 (scrypt, 의존성 없음) ----------------
+   저장 형식: scrypt$<saltHex>$<hashHex>  — DB(admin_auth)에만 저장, 평문 없음 */
+export function hashPw(pw) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(String(pw), salt, 64);
+  return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
+}
+
+export function verifyPw(pw, stored) {
+  try {
+    const [alg, saltHex, hashHex] = String(stored).split('$');
+    if (alg !== 'scrypt' || !saltHex || !hashHex) return false;
+    const salt = Buffer.from(saltHex, 'hex');
+    const expected = Buffer.from(hashHex, 'hex');
+    const actual = crypto.scryptSync(String(pw), salt, expected.length);
+    return actual.length === expected.length && crypto.timingSafeEqual(expected, actual);
+  } catch {
+    return false;
+  }
+}

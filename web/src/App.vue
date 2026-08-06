@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import logo from './assets/logo.png';
-import { admin, login, logout } from './api.js';
+import { admin, login, logout, changePassword } from './api.js';
 import EventsTab from './components/EventsTab.vue';
 import InfoTab from './components/InfoTab.vue';
 import GuestTab from './components/GuestTab.vue';
@@ -33,6 +33,33 @@ async function onLogin() {
     alert(e.message || '로그인 실패');
   } finally {
     busy.value = false;
+  }
+}
+
+// 비밀번호 변경 모달
+const pwModal = ref(false);
+const curPw = ref('');
+const newPw = ref('');
+const newPw2 = ref('');
+const pwBusy = ref(false);
+
+function openPwModal() {
+  curPw.value = newPw.value = newPw2.value = '';
+  pwModal.value = true;
+}
+async function submitPw() {
+  if (!curPw.value) return alert('현재 비밀번호를 입력하세요.');
+  if (newPw.value.length < 4) return alert('새 비밀번호는 4자 이상이어야 합니다.');
+  if (newPw.value !== newPw2.value) return alert('새 비밀번호가 서로 일치하지 않습니다.');
+  pwBusy.value = true;
+  try {
+    await changePassword(curPw.value, newPw.value);
+    pwModal.value = false;
+    alert('비밀번호가 변경됐어요.');
+  } catch (e) {
+    alert(e.message || '변경 실패');
+  } finally {
+    pwBusy.value = false;
   }
 }
 </script>
@@ -73,6 +100,9 @@ async function onLogin() {
             class="input input-sm input-bordered bg-base-200 w-28"
             @keyup.enter="onLogin"
           />
+          <button v-if="admin.isAdmin" class="btn btn-sm btn-ghost" @click="openPwModal">
+            비번 변경
+          </button>
           <button class="btn btn-sm" :class="{ 'btn-outline': admin.isAdmin }" :disabled="busy" @click="onLogin">
             {{ admin.isAdmin ? '운영자 로그아웃' : '운영자 로그인' }}
           </button>
@@ -98,6 +128,32 @@ async function onLogin() {
       <KeepAlive>
         <component :is="tabs.find((t) => t.id === active).comp" />
       </KeepAlive>
+    </div>
+
+    <!-- 비밀번호 변경 모달 -->
+    <div v-if="pwModal" class="modal modal-open">
+      <div class="modal-box bg-base-100 border border-base-300">
+        <h3 class="font-bold text-lg mb-4">운영자 비밀번호 변경</h3>
+        <div class="flex flex-col gap-3">
+          <label class="form-control">
+            <span class="label-text text-base-content/60 mb-1">현재 비밀번호</span>
+            <input v-model="curPw" type="password" class="input input-bordered bg-base-200" autocomplete="current-password" />
+          </label>
+          <label class="form-control">
+            <span class="label-text text-base-content/60 mb-1">새 비밀번호 (4자 이상)</span>
+            <input v-model="newPw" type="password" class="input input-bordered bg-base-200" autocomplete="new-password" />
+          </label>
+          <label class="form-control">
+            <span class="label-text text-base-content/60 mb-1">새 비밀번호 확인</span>
+            <input v-model="newPw2" type="password" class="input input-bordered bg-base-200" autocomplete="new-password" @keyup.enter="submitPw" />
+          </label>
+        </div>
+        <div class="modal-action">
+          <button class="btn btn-ghost" @click="pwModal = false">취소</button>
+          <button class="btn btn-primary" :disabled="pwBusy" @click="submitPw">변경</button>
+        </div>
+      </div>
+      <div class="modal-backdrop bg-black/50" @click="pwModal = false"></div>
     </div>
   </div>
 </template>
