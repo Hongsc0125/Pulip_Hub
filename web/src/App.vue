@@ -139,7 +139,7 @@ async function submitPw() {
           v-for="t in visibleTabs"
           :key="t.id"
           role="tab"
-          class="tab shrink-0 text-sm sm:text-base px-3 sm:px-4"
+          class="tab shrink-0 whitespace-nowrap text-sm sm:text-base px-3 sm:px-4"
           :class="active === t.id ? 'tab-active text-primary font-semibold' : 'text-base-content/60'"
           @click="active = t.id"
         >
