@@ -101,8 +101,9 @@ async function del(id) {
     <div v-else class="flex flex-col gap-3">
       <div v-for="e in list" :key="e.id" class="card bg-base-100 border border-base-300">
         <div class="card-body p-5 gap-1">
-          <div class="flex items-center gap-2 font-semibold">
-            <span class="badge badge-accent badge-sm">이벤트</span>{{ e.title }}
+          <div class="flex items-start gap-2 font-semibold">
+            <span class="badge badge-accent badge-sm shrink-0 whitespace-nowrap mt-0.5">이벤트</span>
+            <span class="min-w-0 break-words">{{ e.title }}</span>
           </div>
           <div v-if="e.body" class="text-sm mt-1 whitespace-pre-wrap">{{ e.body }}</div>
           <div class="text-xs text-base-content/60 mt-2 flex items-center">
