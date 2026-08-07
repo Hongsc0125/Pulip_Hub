@@ -3,12 +3,12 @@ import { ref, computed, onMounted } from 'vue';
 import { api } from '../api.js';
 
 const PATH_LABEL = {
-  events: '길드 이벤트',
-  info: '정보 모음',
+  events: '이벤트',
+  info: '정보',
   guest: '방명록',
-  horn: '뿔피리 메시지',
+  horn: '뿔피리',
   suggest: '건의함',
-  stats: '사이트 통계',
+  stats: '통계',
 };
 const labelPath = (p) => PATH_LABEL[p] || p || '(없음)';
 
@@ -100,15 +100,25 @@ function barMax(list) {
   <section>
     <div class="flex items-center justify-between flex-wrap gap-2 mb-1">
       <h2 class="text-xl font-bold">사이트 통계</h2>
-      <div class="join">
+      <div class="flex items-center gap-2">
+        <div class="inline-flex items-center gap-1 rounded-full bg-base-200 border border-base-300 p-1">
+          <button
+            v-for="d in [7, 30, 90]"
+            :key="d"
+            class="px-3.5 py-1 rounded-full text-sm font-semibold transition-colors"
+            :class="days === d
+              ? 'bg-primary text-primary-content shadow-sm'
+              : 'text-base-content/60 hover:text-base-content'"
+            @click="setDays(d)"
+          >{{ d }}일</button>
+        </div>
         <button
-          v-for="d in [7, 30, 90]"
-          :key="d"
-          class="btn btn-sm join-item"
-          :class="days === d ? 'btn-primary' : 'btn-outline'"
-          @click="setDays(d)"
-        >{{ d }}일</button>
-        <button class="btn btn-sm join-item btn-ghost" :disabled="loading" @click="reload">↻</button>
+          class="btn btn-sm btn-circle btn-ghost text-base-content/60"
+          :class="{ 'animate-spin': loading }"
+          :disabled="loading"
+          title="새로고침"
+          @click="reload"
+        >↻</button>
       </div>
     </div>
     <p class="text-sm text-base-content/60 mb-4">
@@ -217,7 +227,7 @@ function barMax(list) {
         <div class="font-semibold text-sm mb-2">최근 방문</div>
         <div v-if="!recent.length" class="text-xs text-base-content/50 py-2">기록 없음</div>
         <div v-else class="overflow-x-auto">
-          <table class="table table-xs">
+          <table class="table table-xs [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap">
             <thead>
               <tr class="text-base-content/60">
                 <th>시각</th><th>탭</th><th>유입</th><th>브라우저</th><th>OS</th><th>기기</th><th>언어</th>
@@ -225,9 +235,9 @@ function barMax(list) {
             </thead>
             <tbody>
               <tr v-for="(r, i) in recent" :key="i">
-                <td class="whitespace-nowrap">{{ r.t }}</td>
+                <td>{{ r.t }}</td>
                 <td>{{ labelPath(r.path) }}</td>
-                <td class="max-w-[140px] truncate">{{ r.referrer_host }}</td>
+                <td class="max-w-[160px] truncate">{{ r.referrer_host }}</td>
                 <td>{{ r.browser }}</td>
                 <td>{{ r.os }}</td>
                 <td>{{ r.device }}</td>
