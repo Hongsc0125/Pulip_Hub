@@ -27,3 +27,13 @@ input[type='date'] {
   border-radius: 10px;
   border: 1px solid var(--fallback-b3, #2a352d);
 }
+
+/* 탭 가로 슬라이드용 — 스크롤바 숨김 */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

@@ -11,12 +11,12 @@ import SuggestTab from './components/SuggestTab.vue';
 import StatsTab from './components/StatsTab.vue';
 
 const tabs = [
-  { id: 'events', label: '길드 이벤트', comp: EventsTab },
-  { id: 'info', label: '정보 모음', comp: InfoTab },
+  { id: 'events', label: '이벤트', comp: EventsTab },
+  { id: 'info', label: '정보', comp: InfoTab },
   { id: 'guest', label: '방명록', comp: GuestTab },
-  { id: 'horn', label: '뿔피리 메시지', comp: HornTab },
+  { id: 'horn', label: '뿔피리', comp: HornTab },
   { id: 'suggest', label: '건의함', comp: SuggestTab },
-  { id: 'stats', label: '📊 사이트 통계', comp: StatsTab, adminOnly: true },
+  { id: 'stats', label: '📊 통계', comp: StatsTab, adminOnly: true },
 ];
 const visibleTabs = computed(() => tabs.filter((t) => !t.adminOnly || admin.isAdmin));
 const active = ref('events');
@@ -90,40 +90,40 @@ async function submitPw() {
       class="border-b border-base-300"
       style="background: linear-gradient(135deg, #12291f, #141c18)"
     >
-      <div class="max-w-3xl mx-auto px-4 py-6 flex items-center justify-between gap-3 flex-wrap">
-        <div class="flex items-center gap-4 min-w-[200px] flex-1">
+      <div class="max-w-3xl mx-auto px-4 py-4 sm:py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
           <img
             :src="logo"
             alt="길드 로고"
-            class="w-16 h-16 rounded-2xl object-cover border-2 border-white/15 shadow-md shrink-0"
+            class="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl object-cover border-2 border-white/15 shadow-md shrink-0"
           />
-          <div>
-            <h1 class="text-2xl font-bold tracking-tight">
+          <div class="min-w-0">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight">
               풀잎 길드 <span class="text-primary">아지트</span>
             </h1>
-            <p class="text-sm text-base-content/60 mt-1">
-              마비노기 모바일 던컨섭 Lv7 풀잎 길드원을 위한 공간입니다.
+            <p class="text-xs sm:text-sm text-base-content/60 mt-0.5 sm:mt-1">
+              마비노기 모바일 던컨섭 Lv7 풀잎 길드원 공간
             </p>
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 shrink-0 self-end sm:self-auto">
           <span v-if="admin.isAdmin" class="badge badge-secondary badge-sm font-semibold">
-            운영자 모드
+            운영자
           </span>
           <input
             v-if="!admin.isAdmin"
             v-model="pw"
             type="password"
             placeholder="운영자 비번"
-            class="input input-sm input-bordered bg-base-200 w-28"
+            class="input input-sm input-bordered bg-base-200 w-24 sm:w-28"
             @keyup.enter="onLogin"
           />
           <button v-if="admin.isAdmin" class="btn btn-sm btn-ghost" @click="openPwModal">
             비번 변경
           </button>
           <button class="btn btn-sm" :class="{ 'btn-outline': admin.isAdmin }" :disabled="busy" @click="onLogin">
-            {{ admin.isAdmin ? '운영자 로그아웃' : '운영자 로그인' }}
+            {{ admin.isAdmin ? '로그아웃' : '로그인' }}
           </button>
         </div>
       </div>
@@ -131,12 +131,15 @@ async function submitPw() {
 
     <!-- 본문 -->
     <div class="max-w-3xl mx-auto px-4">
-      <div role="tablist" class="tabs tabs-bordered my-6 flex-wrap">
+      <div
+        role="tablist"
+        class="tabs tabs-bordered my-4 sm:my-6 flex-nowrap overflow-x-auto no-scrollbar border-b border-base-300"
+      >
         <button
           v-for="t in visibleTabs"
           :key="t.id"
           role="tab"
-          class="tab text-base"
+          class="tab shrink-0 text-sm sm:text-base px-3 sm:px-4"
           :class="active === t.id ? 'tab-active text-primary font-semibold' : 'text-base-content/60'"
           @click="active = t.id"
         >
