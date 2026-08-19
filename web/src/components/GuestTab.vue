@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { api, admin } from '../api.js';
-import { fmtDateTime } from '../utils.js';
+import { fmtDateTime, linkify } from '../utils.js';
 
 const list = ref([]);
 const loading = ref(true);
@@ -76,7 +76,7 @@ async function del(id) {
       <div v-for="g in list" :key="g.id" class="card bg-base-100 border border-base-300">
         <div class="card-body p-5 gap-1">
           <div><span class="text-primary font-semibold">{{ g.name }}</span></div>
-          <div class="text-sm mt-1 whitespace-pre-wrap">{{ g.msg }}</div>
+          <div class="text-sm mt-1 whitespace-pre-wrap break-words" v-html="linkify(g.msg)"></div>
           <div class="text-xs text-base-content/60 flex items-center">
             {{ fmtDateTime(g.created_at) }}
             <button v-if="admin.isAdmin" class="btn btn-xs btn-ghost text-error ml-auto" @click="del(g.id)">삭제</button>

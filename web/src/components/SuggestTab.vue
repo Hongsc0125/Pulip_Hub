@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { api, admin, clientId } from '../api.js';
-import { fmtDateTime } from '../utils.js';
+import { fmtDateTime, linkify } from '../utils.js';
 
 const list = ref([]);
 const loading = ref(true);
@@ -106,7 +106,7 @@ async function del(id) {
               채택 · 보상 지급 ♡
             </span>
           </div>
-          <div class="text-sm whitespace-pre-wrap">{{ s.body }}</div>
+          <div class="text-sm whitespace-pre-wrap break-words" v-html="linkify(s.body)"></div>
           <div class="text-xs text-base-content/60 flex items-center gap-3 flex-wrap">
             <button
               class="btn btn-xs rounded-full"

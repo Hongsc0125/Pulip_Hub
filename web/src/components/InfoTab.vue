@@ -1,7 +1,9 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { api, admin } from '../api.js';
-import { fmtDate } from '../utils.js';
+import { fmtDate, linkify } from '../utils.js';
+
+const zoomSrc = ref(''); // 이미지 확대 보기
 
 const list = ref([]);
 const loading = ref(true);
@@ -97,14 +99,33 @@ async function del(id) {
     <div v-else class="flex flex-col gap-3">
       <div v-for="n in list" :key="n.id" class="card bg-base-100 border border-base-300">
         <div class="card-body p-5 gap-2">
-          <div v-if="n.body" class="text-sm whitespace-pre-wrap">{{ n.body }}</div>
-          <img v-if="n.img" :src="n.img" class="preview-img" />
+          <div v-if="n.body" class="text-sm whitespace-pre-wrap break-words" v-html="linkify(n.body)"></div>
+          <img
+            v-if="n.img"
+            :src="n.img"
+            class="preview-img cursor-zoom-in max-h-80 object-contain self-start"
+            title="클릭하면 크게 보기"
+            @click="zoomSrc = n.img"
+          />
           <div class="text-xs text-base-content/60 flex items-center">
             {{ fmtDate(n.date) }}
             <button v-if="admin.isAdmin" class="btn btn-xs btn-ghost text-error ml-auto" @click="del(n.id)">삭제</button>
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- 이미지 확대 보기 (라이트박스) -->
+    <div
+      v-if="zoomSrc"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 cursor-zoom-out"
+      @click="zoomSrc = ''"
+    >
+      <img :src="zoomSrc" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl" @click.stop />
+      <button
+        class="btn btn-sm btn-circle absolute top-4 right-4 bg-base-100/80"
+        @click="zoomSrc = ''"
+      >✕</button>
     </div>
   </section>
 </template>

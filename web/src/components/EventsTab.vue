@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { api, admin } from '../api.js';
-import { period } from '../utils.js';
+import { period, linkify } from '../utils.js';
 
 const list = ref([]);
 const loading = ref(true);
@@ -105,7 +105,7 @@ async function del(id) {
             <span class="badge badge-accent badge-sm shrink-0 whitespace-nowrap mt-0.5">이벤트</span>
             <span class="min-w-0 break-words">{{ e.title }}</span>
           </div>
-          <div v-if="e.body" class="text-sm mt-1 whitespace-pre-wrap">{{ e.body }}</div>
+          <div v-if="e.body" class="text-sm mt-1 whitespace-pre-wrap break-words" v-html="linkify(e.body)"></div>
           <div class="text-xs text-base-content/60 mt-2 flex items-center">
             📅 {{ period(e.start, e.end) }}
             <button v-if="admin.isAdmin" class="btn btn-xs btn-ghost text-error ml-auto" @click="del(e.id)">삭제</button>
